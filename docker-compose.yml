@@ -1,0 +1,16 @@
+services:
+  bsq-api:
+    build: .
+    container_name: bsq-api
+    ports:
+      - "8000:8000"
+    environment:
+      STUDENT_ID: "Irem Akdag (20224043025)"
+      BSQ_TIMEOUT_SECONDS: "10"
+      LOG_LEVEL: "INFO"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
