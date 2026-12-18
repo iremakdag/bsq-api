@@ -1,0 +1,7 @@
+bsq/*.o
+bsq/bsq
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.env
