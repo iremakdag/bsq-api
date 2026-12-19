@@ -88,3 +88,12 @@ def test_log_lines_are_json_with_level_and_extra_fields():
     assert entry["message"] == "invalid map"
     assert entry["bytes"] == 12
     assert entry["student"] == "12345"
+
+
+def test_metrics_endpoint_counts_requests(client):
+    client.post("/solve", content=EXAMPLE)
+    client.get("/does-not-exist")
+    body = client.get("/metrics").text
+    assert 'bsq_http_requests_total{method="POST",path="/solve",status="200"}' in body
+    assert 'path="unmatched"' in body
+    assert "bsq_solve_duration_seconds_count" in body

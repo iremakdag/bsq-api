@@ -7,7 +7,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from app.bsq_runner import (
     BsqCrashError,
@@ -17,6 +18,7 @@ from app.bsq_runner import (
     solve_map,
 )
 from app.logging_config import setup_logging
+from app.metrics import REQUEST_SECONDS, REQUESTS, SOLVE_SECONDS
 
 log = logging.getLogger("bsq-api")
 
@@ -41,6 +43,11 @@ def create_app(bsq_bin: str | None = None, timeout_s: float | None = None) -> Fa
         """One log line per request; the level depends on the result."""
         started = time.perf_counter()
         response = await call_next(request)
+        seconds = time.perf_counter() - started
+        route = request.scope.get("route")
+        path = route.path if route else "unmatched"
+        REQUESTS.labels(request.method, path, str(response.status_code)).inc()
+        REQUEST_SECONDS.labels(request.method, path).observe(seconds)
         fields = {
             "method": request.method,
             "path": request.url.path,
@@ -51,7 +58,10 @@ def create_app(bsq_bin: str | None = None, timeout_s: float | None = None) -> Fa
             log.error("request failed", extra=fields)
         elif response.status_code >= 400:
             log.warning("request rejected", extra=fields)
-        elif request.url.path != "/health":  # health checks run every few seconds; skip the noise
+        elif request.url.path not in (
+            "/health",
+            "/metrics",
+        ):  # polled every few seconds; skip the noise
             log.info("request completed", extra=fields)
         return response
 
@@ -61,6 +71,10 @@ def create_app(bsq_bin: str | None = None, timeout_s: float | None = None) -> Fa
             log.error("bsq binary missing", extra={"bsq_bin": bsq_bin})
             raise HTTPException(status_code=503, detail="bsq binary not found")
         return {"status": "ok"}
+
+    @app.get("/metrics")
+    def metrics():
+        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
     @app.get("/generate", response_class=PlainTextResponse)
     def generate(
@@ -94,6 +108,7 @@ def create_app(bsq_bin: str | None = None, timeout_s: float | None = None) -> Fa
             log.error("bsq crashed", extra={"bytes": len(body), "error": str(exc)})
             raise HTTPException(status_code=500, detail="solver failed") from None
 
+        SOLVE_SECONDS.observe(result.duration_ms / 1000)
         log.info(
             "map solved",
             extra={
