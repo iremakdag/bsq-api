@@ -50,7 +50,8 @@ jobs:
       - name: Smoke test the image
         run: |
           docker run -d --name smoke -p 8000:8000 "$IMAGE:${{ github.sha }}"
-          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:8000/health
+          curl --fail --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8000/health
+          docker logs smoke
       - name: Push image to GitHub Container Registry
         if: github.ref == 'refs/heads/main'
         run: |
