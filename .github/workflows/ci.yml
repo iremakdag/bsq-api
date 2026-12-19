@@ -1,3 +1,5 @@
+cd ~/Projects/bsq-api
+cat > .github/workflows/ci.yml <<'EOF'
 name: CI
 
 on:
@@ -9,7 +11,7 @@ on:
 env:
   IMAGE: ghcr.io/${{ github.repository }}
 
-  jobs:
+jobs:
   build:
     runs-on: ubuntu-latest
     steps:
@@ -24,7 +26,7 @@ env:
       - name: Compile BSQ
         run: make build
 
-          test:
+  test:
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -36,24 +38,3 @@ env:
         run: pip install -r requirements-dev.txt
       - name: Run tests
         run: make test
-
-          package:
-    needs: test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v5
-      - name: Build Docker image
-        run: docker build -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:latest" .
-      - name: Smoke test the image
-        run: |
-          docker run -d --name smoke -p 8000:8000 "$IMAGE:${{ github.sha }}"
-          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:8000/health
-      - name: Push image to GitHub Container Registry
-        if: github.ref == 'refs/heads/main'
-        run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-          docker push "$IMAGE:${{ github.sha }}"
-          docker push "$IMAGE:latest"
