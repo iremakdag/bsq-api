@@ -169,7 +169,7 @@ alloy/                log collection config
 
 ## About this project and AI use
 
-The C program in bsq/ is my code from the 42 Piscine. I wrote it together with my teammate (16 November – 11 December 2026).The Piscine was a very intense,full-time 
+The C program in bsq/ is my code from the 42 Piscine. I wrote it together with my teammate (16 November – 11 December 2026). The Piscine was a very intense, full-time 
 period, so I could not be as active in this course as I wanted during those
 weeks. For this final assignment I chose to continue with my own project
 instead of an unknown example app, so that I understand every part of it.
